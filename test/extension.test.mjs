@@ -151,7 +151,7 @@ test("registers exactly the delegate tool with a closed five-profile schema", ()
   const tool = registeredTool();
   assert.equal(tool.name, "delegate");
   assert.equal(tool.parameters.additionalProperties, false);
-  assert.deepEqual(Object.keys(tool.parameters.properties), ["agent", "task", "model", "cwd"]);
+  assert.deepEqual(Object.keys(tool.parameters.properties), ["agent", "task", "model", "cwd", "temperature"]);
   assert.deepEqual(tool.parameters.properties.agent.enum, ["scout", "reviewer", "oracle", "tester", "worker"]);
   assert.equal(Object.hasOwn(tool.parameters.properties, "thinking"), false);
   assert.equal(Object.hasOwn(tool.parameters.properties, "timeoutMs"), false);
@@ -1139,14 +1139,14 @@ test("background is opt-in and the default closed schema is unchanged", async ()
   const disabled = registeredTool({ background: false });
   assert.deepEqual(disabled.parameters, implicit.parameters);
   for (const tool of [implicit, disabled]) {
-    assert.deepEqual(Object.keys(tool.parameters.properties), ["agent", "task", "model", "cwd"]);
+    assert.deepEqual(Object.keys(tool.parameters.properties), ["agent", "task", "model", "cwd", "temperature"]);
     await assert.rejects(startBackground(tool), /Background delegation is disabled/);
   }
   const enabled = registeredTool({ background: true });
   assert.equal(enabled.parameters.type, "object", "providers require a root object schema");
   assert.equal(enabled.parameters.additionalProperties, false);
   assert.equal(enabled.parameters.anyOf, undefined);
-  assert.deepEqual(Object.keys(enabled.parameters.properties), ["agent", "task", "model", "cwd", "action", "runId"]);
+  assert.deepEqual(Object.keys(enabled.parameters.properties), ["agent", "task", "model", "cwd", "temperature", "action", "runId"]);
   assert.deepEqual(enabled.parameters.required ?? [], [], "action-dependent requirements are checked by execute");
   for (const field of ["agent", "task", "model", "cwd"]) {
     assert.deepEqual(enabled.parameters.properties[field], implicit.parameters.properties[field]);
@@ -1188,13 +1188,23 @@ test("only trusted parent project config may enable or disable background delega
   }
 });
 
+test("refuses a temperature outside [0, 2] before launch", async () => {
+  const tool = registeredTool();
+  for (const temperature of [2.5, -0.1, "hot", NaN]) {
+    await assert.rejects(
+      tool.execute("id", { agent: "scout", task: "Inspect", temperature }, undefined, undefined, context(process.cwd())),
+      /number in \[0, 2\]/,
+    );
+  }
+});
+
 test("background execute validates action-dependent fields before launching or collecting", async () => {
   const tool = registeredTool({ background: true });
   const execute = (params) => tool.execute("invalid", params, undefined, undefined, context(process.cwd()));
   for (const runId of [undefined, "", "   ", 42, null]) {
     await assert.rejects(execute({ action: "wait", ...(runId === undefined ? {} : { runId }) }), /wait requires runId/);
   }
-  for (const [field, value] of Object.entries({ agent: "scout", task: "Inspect", model: "provider/model", cwd: process.cwd() })) {
+  for (const [field, value] of Object.entries({ agent: "scout", task: "Inspect", model: "provider/model", cwd: process.cwd(), temperature: 0.5 })) {
     await assert.rejects(execute({ action: "wait", runId: "unknown", [field]: value }), /wait accepts only action and runId/);
   }
   await assert.rejects(execute({ action: "wait", runId: "unknown" }), /Unknown or already collected/);

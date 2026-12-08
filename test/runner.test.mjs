@@ -278,6 +278,36 @@ test("loads only each concurrent profile's explicit capabilities and tool allowl
   });
 });
 
+test("the invocation's temperature rides to the child's env, ahead of the session's", async () => {
+  await withTempDir(async (cwd) => {
+    const base = {
+      profile: { ...WORKER_PROFILE },
+      task: "Ride the number",
+      cwd,
+      cleanupGraceMs: 50,
+      exitDrainMs: 20,
+    };
+    const envPath = join(cwd, "child-env.json");
+    const dialled = await runDelegate({
+      ...base,
+      temperature: 0.9,
+      env: fixtureEnv("clean", { FAKE_PI_ENV_PATH: envPath, DELEGATE_TEMPERATURE: "0.4" }),
+    });
+    assert.equal(dialled.ok, true);
+    const childEnv = JSON.parse(await readFile(envPath, "utf8"));
+    assert.equal(childEnv.DELEGATE_TEMPERATURE, "0.9", "the call's number beats the session's own");
+
+    const absentPath = join(cwd, "child-env-absent.json");
+    const silent = await runDelegate({
+      ...base,
+      env: fixtureEnv("clean", { FAKE_PI_ENV_PATH: absentPath }),
+    });
+    assert.equal(silent.ok, true);
+    const absent = JSON.parse(await readFile(absentPath, "utf8"));
+    assert.equal("DELEGATE_TEMPERATURE" in absent, false, "no param, no key — the child's env is untouched");
+  });
+});
+
 test("explicit built-ins preserve isolation and MCP uses the contained adapter", async () => {
   await withTempDir(async (cwd) => {
     const recordPath = join(cwd, "builtin-args.json");

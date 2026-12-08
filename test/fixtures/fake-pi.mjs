@@ -5,6 +5,7 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 
 const scenario = process.env.FAKE_PI_SCENARIO ?? "clean";
 const recordPath = process.env.FAKE_PI_RECORD_PATH;
+const envPath = process.env.FAKE_PI_ENV_PATH;
 const signalPath = process.env.FAKE_PI_SIGNAL_PATH;
 const promptModePath = process.env.FAKE_PI_PROMPT_MODE_PATH;
 const promptContentPath = process.env.FAKE_PI_PROMPT_CONTENT_PATH;
@@ -13,6 +14,7 @@ const descendantPidPath = process.env.FAKE_PI_DESCENDANT_PID_PATH;
 const childArgs = process.argv.slice(2);
 
 if (recordPath) writeFileSync(recordPath, JSON.stringify(childArgs));
+if (envPath) writeFileSync(envPath, JSON.stringify(process.env));
 if (cwdPath) writeFileSync(cwdPath, process.cwd());
 if (promptModePath || promptContentPath) {
   const promptIndex = childArgs.indexOf("--append-system-prompt");

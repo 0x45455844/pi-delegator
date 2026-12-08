@@ -67,6 +67,14 @@ function createDelegateParameters(profiles: DelegateProfileRegistry, background:
           minLength: 1,
         }),
       ),
+      temperature: Type.Optional(
+        Type.Number({
+          description:
+            "Sampling temperature for THIS run only — rides to the child as DELEGATE_TEMPERATURE in its env and dies with it; nothing on disk changes",
+          minimum: 0,
+          maximum: 2,
+        }),
+      ),
   };
   const foreground = Type.Object(fields, { additionalProperties: false });
   return background
@@ -331,7 +339,7 @@ function registerDelegateTool(
         if (!("runId" in params) || typeof params.runId !== "string" || !params.runId.trim()) {
           throw new Error("Delegate wait requires runId");
         }
-        if (params.agent !== undefined || params.task !== undefined || params.model !== undefined || params.cwd !== undefined) {
+        if (params.agent !== undefined || params.task !== undefined || params.model !== undefined || params.cwd !== undefined || params.temperature !== undefined) {
           throw new Error("Delegate wait accepts only action and runId");
         }
         const runId = params.runId;
@@ -395,6 +403,12 @@ function registerDelegateTool(
         params.model === undefined
           ? undefined
           : normalizeModelSelector(params.model, "Delegate model");
+      if (
+        params.temperature !== undefined &&
+        (typeof params.temperature !== "number" || !Number.isFinite(params.temperature) || params.temperature < 0 || params.temperature > 2)
+      ) {
+        throw new Error("Delegate temperature must be a number in [0, 2]");
+      }
       const profile = getDelegateProfile(params.agent, profiles);
       const cwd = await resolveWorkingDirectory(params.cwd, ctx.cwd);
       const model =
@@ -416,6 +430,7 @@ function registerDelegateTool(
             const result = await runDelegate({
               profile, task, cwd,
               ...(model === undefined ? {} : { model }),
+              ...(params.temperature === undefined ? {} : { temperature: params.temperature }),
               signal: ownedSignal,
               onTranscript: (path) => {
                 metadata.transcriptPath = path;
@@ -483,6 +498,7 @@ function registerDelegateTool(
           task: params.task,
           cwd,
           ...(model === undefined ? {} : { model }),
+          ...(params.temperature === undefined ? {} : { temperature: params.temperature }),
           ...(signal === undefined ? {} : { signal }),
           onTranscript: (path) => {
             transcriptPath = path;

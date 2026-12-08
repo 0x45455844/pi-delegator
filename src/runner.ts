@@ -158,6 +158,11 @@ export interface RunDelegateOptions {
   readonly task: string;
   readonly cwd: string;
   readonly model?: string;
+  /**
+   * The invocation's number: composed into the child's env as DELEGATE_TEMPERATURE,
+   * ahead of any session-scoped value the parent carries, dying with the run.
+   */
+  readonly temperature?: number;
   /** Private deadline override for deterministic lifecycle tests. Not exposed by the delegate tool. */
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
@@ -799,7 +804,11 @@ export async function runDelegate(options: RunDelegateOptions): Promise<Delegate
       ], {
         cwd: options.cwd,
         detached: true,
-        env: { ...env, [DELEGATE_CHILD_ENV]: DELEGATE_CHILD_ENV_VALUE },
+        env: {
+          ...env,
+          ...(options.temperature === undefined ? {} : { DELEGATE_TEMPERATURE: String(options.temperature) }),
+          [DELEGATE_CHILD_ENV]: DELEGATE_CHILD_ENV_VALUE,
+        },
         shell: false,
         stdio: ["pipe", "pipe", "pipe"],
       });
